@@ -5,21 +5,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
 <title>heart.PROTOCOL_v2</title>
 <style>
-  :root{--bg:#060609;--fg:#f4f4f6;--acc:#ff2a5f;--glow:rgba(255,42,95,.35)}
+  :root{--bg:#060609;--fg:#f5f5f7;--acc:#ff2a5f;--glow:rgba(255,42,95,.38)}
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   html,body{width:100%;height:100%;background:var(--bg);color:var(--fg);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:hidden}
   canvas{position:fixed;inset:0;width:100%;height:100%}
-  .hud{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:22px 18px 28px;pointer-events:none}
-  .top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;opacity:.85}
-  .pill{pointer-events:auto;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:var(--fg);padding:6px 10px;border-radius:999px;font-size:11px;cursor:pointer}
+  .hud{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:18px 16px 24px;pointer-events:none}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+  .pill{pointer-events:auto;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:var(--fg);padding:7px 11px;border-radius:999px;font-size:11px;cursor:pointer}
   .pill.active{border-color:var(--acc);box-shadow:0 0 14px var(--glow)}
-  .card{align-self:center;max-width:340px;width:100%;background:rgba(12,12,18,.78);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:18px;text-align:center;pointer-events:auto;transition:transform .35s ease,opacity .35s ease}
-  .card.hidden{opacity:0;transform:translateY(14px) scale(.96);pointer-events:none}
-  .names{font-size:16px;font-weight:700;letter-spacing:.04em;margin-bottom:8px}
-  .msg{font-size:14px;line-height:1.45;color:#e5e7eb;margin-bottom:14px;word-break:break-word}
-  .btn{width:100%;padding:11px 14px;border-radius:12px;border:0;background:var(--acc);color:#fff;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 0 22px var(--glow)}
-  .foot{display:flex;justify-content:center;gap:10px;pointer-events:auto}
-  .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#11131a;border:1px solid rgba(255,255,255,.18);padding:8px 14px;border-radius:999px;font-size:12px;opacity:0;transition:opacity .25s;pointer-events:none}
+  .card{align-self:center;max-width:360px;width:100%;background:rgba(12,12,18,.84);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:18px;text-align:center;pointer-events:auto;transition:transform .35s ease,opacity .35s ease}
+  .card.hidden{opacity:0;transform:translateY(16px) scale(.96);pointer-events:none}
+  .photo{width:100%;max-height:190px;object-fit:cover;border-radius:14px;margin-bottom:12px;display:none;border:1px solid rgba(255,255,255,.12)}
+  .names{font-size:16px;font-weight:700;margin-bottom:6px}
+  .msg{font-size:13px;line-height:1.45;color:#e5e7eb;margin-bottom:10px;word-break:break-word}
+  .poem{font-size:12px;line-height:1.55;color:#fda4af;white-space:pre-line;background:rgba(255,42,95,.08);border:1px solid rgba(255,42,95,.22);border-radius:12px;padding:10px;margin-bottom:12px;display:none}
+  .btn{width:100%;padding:12px 14px;border-radius:12px;border:0;background:linear-gradient(135deg,#ff2a5f,#ff6b8b);color:#fff;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 0 24px var(--glow)}
+  .foot{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;pointer-events:auto}
+  .share-btn{background:linear-gradient(135deg,rgba(255,42,95,.28),rgba(255,255,255,.1));border-color:rgba(255,107,139,.6);font-weight:700}
+  .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#11131a;border:1px solid rgba(255,255,255,.2);padding:8px 14px;border-radius:999px;font-size:12px;opacity:0;transition:opacity .25s;pointer-events:none}
   .toast.show{opacity:1}
 </style>
 </head>
@@ -29,24 +32,28 @@
   <div class="top">
     <span id="pair"></span>
     <div style="display:flex;gap:6px">
-      <button class="pill" data-m="pulse">pulse</button>
-      <button class="pill" data-m="matrix">matrix</button>
-      <button class="pill" data-m="orbit">orbit</button>
+      <button class="pill" id="musicBtn">♪ off</button>
+      <button class="pill" id="msgBtn">карточка</button>
     </div>
   </div>
 
   <div class="card" id="card">
+    <img class="photo" id="photo" alt="photo" />
     <div class="names" id="cardNames"></div>
     <div class="msg" id="cardMsg"></div>
-    <button class="btn" id="openBtn">раскрыть</button>
+    <div class="poem" id="cardPoem"></div>
+    <button class="btn" id="openBtn">раскрыть + звук</button>
   </div>
 
   <div class="foot">
-    <button class="pill" id="copyBtn">копировать ссылку</button>
-    <button class="pill" id="showCardBtn">сообщение</button>
+    <button class="pill share-btn" id="shareBtn">✦ поделиться</button>
+    <button class="pill" data-m="words">words</button>
+    <button class="pill" data-m="pulse">pulse</button>
+    <button class="pill" data-m="matrix">matrix</button>
+    <button class="pill" data-m="orbit">orbit</button>
   </div>
 </div>
-<div class="toast" id="toast">скопировано</div>
+<div class="toast" id="toast"></div>
 
 <script>
 const tg = window.Telegram?.WebApp;
@@ -56,21 +63,63 @@ const q = new URLSearchParams(location.search);
 const from = (q.get('from') || 'Артём').slice(0, 32);
 const to = (q.get('to') || 'Стеша').slice(0, 32);
 const text = (q.get('text') || 'Секретное сообщение для тебя').slice(0, 140);
-let mode = ['pulse','matrix','orbit'].includes(q.get('mode')) ? q.get('mode') : 'orbit';
+const poem = (q.get('poem') || '').slice(0, 500);
+const img = q.get('img') || '';
+let mode = ['words','pulse','matrix','orbit'].includes(q.get('mode')) ? q.get('mode') : 'words';
 
 document.getElementById('pair').textContent = `${from} ♥ ${to}`;
 document.getElementById('cardNames').textContent = `${from} → ${to}`;
 document.getElementById('cardMsg').textContent = text;
+if (poem) { const el = document.getElementById('cardPoem'); el.textContent = poem; el.style.display = 'block'; }
+if (img && /^https:\/\//i.test(img)) {
+  const im = document.getElementById('photo');
+  im.src = img;
+  im.onload = () => { im.style.display = 'block'; };
+}
 
 const cardEl = document.getElementById('card');
 const toastEl = document.getElementById('toast');
-const showToast = (t) => { toastEl.textContent = t; toastEl.classList.add('show'); setTimeout(()=>toastEl.classList.remove('show'), 1400); };
+const toast = (m) => { toastEl.textContent = m; toastEl.classList.add('show'); setTimeout(()=>toastEl.classList.remove('show'), 1500); };
 
-document.getElementById('openBtn').onclick = () => { cardEl.classList.add('hidden'); burst = 1; };
-document.getElementById('showCardBtn').onclick = () => cardEl.classList.toggle('hidden');
-document.getElementById('copyBtn').onclick = async () => {
-  try { await navigator.clipboard.writeText(location.href); showToast('ссылка скопирована'); }
-  catch { showToast('не удалось скопировать'); }
+// Мягкая музыка через Web Audio API (без внешних файлов)
+let audioCtx = null, musicTimer = null, musicOn = false;
+const musicBtn = document.getElementById('musicBtn');
+const notes = [261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 293.66, 349.23];
+function toggleMusic(forceOn) {
+  const next = typeof forceOn === 'boolean' ? forceOn : !musicOn;
+  if (next && !musicOn) {
+    audioCtx = audioCtx || new (AudioContext || webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    let idx = 0;
+    musicTimer = setInterval(() => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = notes[idx++ % notes.length];
+      gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.045, audioCtx.currentTime + 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 1.1);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + 1.15);
+    }, 620);
+    musicOn = true; musicBtn.textContent = '♪ on'; musicBtn.classList.add('active');
+  } else if (!next && musicOn) {
+    clearInterval(musicTimer); musicOn = false; musicBtn.textContent = '♪ off'; musicBtn.classList.remove('active');
+  }
+}
+musicBtn.onclick = () => toggleMusic();
+
+document.getElementById('openBtn').onclick = () => { cardEl.classList.add('hidden'); toggleMusic(true); burst = 1; };
+document.getElementById('msgBtn').onclick = () => cardEl.classList.toggle('hidden');
+
+// Красивый шаринг
+document.getElementById('shareBtn').onclick = async () => {
+  const shareText = `${from} ♥ ${to} — ${text}`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'heart.PROTOCOL_v2', text: shareText, url: location.href }); return; } catch {}
+  }
+  try { await navigator.clipboard.writeText(location.href); toast('ссылка скопирована — кидай в чат'); }
+  catch { toast('не удалось поделиться'); }
 };
 
 const pills = [...document.querySelectorAll('.pill[data-m]')];
@@ -78,99 +127,121 @@ const setMode = (m) => {
   mode = m;
   pills.forEach(b => b.classList.toggle('active', b.dataset.m === m));
   const u = new URL(location.href); u.searchParams.set('mode', m); history.replaceState(null, '', u);
+  buildWordHeart();
 };
 pills.forEach(b => b.onclick = () => setMode(b.dataset.m));
-setMode(mode);
 
 const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
-let dpr = 1, w = 0, h = 0, burst = 0, px = 0, py = 0;
-let drops = [], sparks = [];
+let dpr = 1, w = 0, h = 0, burst = 0, drops = [], sparks = [], wordHeart = [];
+const words = ['люблю','love','amour','amor','amore','liebe','∞','♥','ты','нежность','душа','всегда'];
 
 const heartPt = (t, s) => ({
   x: 16 * Math.sin(t) ** 3 * s,
   y: -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t)) * s
 });
 
+function buildWordHeart() {
+  const s = Math.min(w, h) / 34;
+  const placed = [];
+  wordHeart = [];
+  for (let i = 0; i < 420; i++) {
+    const t = (i / 420) * Math.PI * 2;
+    const layer = i % 3 === 0 ? 0.72 : (i % 3 === 1 ? 0.9 : 1.0);
+    const pt = heartPt(t, s * layer);
+    const word = words[i % words.length];
+    const minDist = word.length <= 2 ? 16 : 30;
+    if (placed.every(p => Math.hypot(p.x - pt.x, p.y - pt.y) >= minDist)) {
+      placed.push(pt);
+      wordHeart.push({ x: pt.x, y: pt.y, word, a: 0.45 + Math.random() * 0.55, ph: Math.random() * 6.28 });
+    }
+  }
+}
+
 function resize() {
   dpr = Math.min(devicePixelRatio || 1, 2);
   w = innerWidth; h = innerHeight;
   canvas.width = w * dpr; canvas.height = h * dpr;
   drops = Array.from({ length: Math.floor(w / 16) }, () => Math.random() * h);
+  buildWordHeart();
 }
 resize(); addEventListener('resize', resize);
+setMode(mode);
 
-const addSpark = (x, y) => {
+canvas.addEventListener('pointerdown', (e) => {
   for (let i = 0; i < 18; i++) {
-    const a = Math.random() * Math.PI * 2, sp = 1.2 + Math.random() * 4.2;
-    sparks.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp, life: 1 });
+    const a = Math.random() * Math.PI * 2, sp = 1.2 + Math.random() * 4;
+    sparks.push({ x: e.clientX, y: e.clientY, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp, life: 1 });
   }
-};
-canvas.addEventListener('pointerdown', (e) => { addSpark(e.clientX, e.clientY); burst = Math.max(burst, .65); });
-canvas.addEventListener('pointermove', (e) => { px = (e.clientX/w - .5)*18; py = (e.clientY/h - .5)*18; });
+  burst = Math.max(burst, .6);
+});
 
 const t0 = performance.now();
 function frame(now) {
   const t = (now - t0) * .001;
   burst = Math.max(0, burst - .025);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  ctx.fillStyle = mode === 'pulse' ? 'rgba(6,6,9,.24)' : 'rgba(6,6,9,.18)';
+  ctx.fillStyle = 'rgba(6,6,9,.22)';
   ctx.fillRect(0, 0, w, h);
 
-  const cx = w/2 + px, cy = h/2 - 12 + py;
-  const s = Math.min(w, h) / 36;
-  const beat = 1 + Math.sin(t * 2.8) * .045 + burst * .12;
+  const cx = w / 2, cy = h / 2 - 14;
+  const beat = 1 + Math.sin(t * 2.6) * .035 + burst * .1;
 
   if (mode === 'matrix') {
     ctx.font = '12px ui-monospace,monospace';
     for (let i = 0; i < drops.length; i++) {
-      ctx.fillStyle = i % 7 === 0 ? 'rgba(255,120,160,.35)' : 'rgba(255,42,95,.14)';
+      ctx.fillStyle = i % 6 === 0 ? 'rgba(255,130,170,.32)' : 'rgba(255,42,95,.14)';
       ctx.fillText(Math.random() > .5 ? '1' : '0', i * 16, drops[i]);
-      drops[i] += 2.2 + (i % 4) * .6;
+      drops[i] += 2.2 + (i % 3) * .6;
       if (drops[i] > h) drops[i] = -12;
     }
   }
 
   if (mode === 'orbit') {
-    for (let i = 0; i < 36; i++) {
-      const ang = t * .9 + i * (Math.PI * 2 / 36);
-      const rad = Math.min(w, h) * .28 + Math.sin(t * 2 + i) * 10;
-      ctx.fillStyle = 'rgba(255,180,200,.28)';
+    for (let i = 0; i < 32; i++) {
+      const ang = t * .8 + i * (Math.PI * 2 / 32);
+      const rad = Math.min(w, h) * .3 + Math.sin(t * 2 + i) * 8;
+      ctx.fillStyle = 'rgba(255,180,205,.25)';
       ctx.beginPath(); ctx.arc(cx + Math.cos(ang)*rad, cy + Math.sin(ang)*rad, 1.5, 0, Math.PI*2); ctx.fill();
     }
   }
 
-  // Основное сердце (точки + контур)
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(beat, beat);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
 
-  const count = mode === 'pulse' ? 220 : 120;
-  for (let i = 0; i < count; i++) {
-    const pt = heartPt((i / count) * Math.PI * 2, s);
-    const jitter = mode === 'pulse' ? Math.sin(t*4 + i)*2.2 : 0;
-    ctx.fillStyle = mode === 'orbit' ? '#ff7597' : '#ff2a5f';
-    ctx.fillRect(pt.x + jitter, pt.y + jitter, mode === 'pulse' ? 2.6 : 2.1, mode === 'pulse' ? 2.6 : 2.1);
+  if (mode === 'words' || mode === 'orbit') {
+    ctx.font = '600 11px ui-monospace,monospace';
+    for (const item of wordHeart) {
+      const flicker = 0.65 + 0.35 * Math.sin(t * 2.5 + item.ph);
+      ctx.fillStyle = `rgba(255,75,120,${item.a * flicker})`;
+      ctx.fillText(item.word, item.x, item.y);
+    }
   }
 
-  ctx.beginPath();
-  for (let a = 0; a <= Math.PI*2 + .03; a += .04) {
-    const pt = heartPt(a, s);
-    a === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y);
+  if (mode === 'pulse' || mode === 'matrix') {
+    const s = Math.min(w, h) / 36;
+    ctx.beginPath();
+    for (let a = 0; a <= Math.PI * 2 + .03; a += .04) {
+      const pt = heartPt(a, s);
+      a === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = '#ff2a5f';
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = '#ff2a5f';
+    ctx.shadowBlur = 16 + burst * 18;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
   }
-  ctx.closePath();
-  ctx.strokeStyle = 'rgba(255,42,95,.75)';
-  ctx.lineWidth = 2;
-  ctx.shadowColor = '#ff2a5f';
-  ctx.shadowBlur = 16 + burst * 20;
-  ctx.stroke();
   ctx.restore();
 
   for (let i = sparks.length - 1; i >= 0; i--) {
     const sp = sparks[i];
     sp.x += sp.vx; sp.y += sp.vy; sp.life -= .03;
     if (sp.life <= 0) { sparks.splice(i, 1); continue; }
-    ctx.fillStyle = `rgba(255,120,160,${sp.life})`;
+    ctx.fillStyle = `rgba(255,130,170,${sp.life})`;
     ctx.fillRect(sp.x, sp.y, 3, 3);
   }
 
