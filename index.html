@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>heart.PROTOCOL_v2</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;background:#050507;color:#f3f4f6;font-family:ui-monospace,Menlo,Consolas,monospace;overflow:hidden}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:24px;gap:14px;transition:opacity .5s ease}
+  .hidden{opacity:0;pointer-events:none}
+  .sys{color:#ff2a55;font-size:14px}.status,.meta{color:#9ca3af;font-size:13px}
+  .prompt{font-size:16px;line-height:1.45}
+  .btn{margin-top:12px;background:#b91c3c;color:#fff;border:0;border-radius:6px;padding:15px 18px;font:700 14px/1 inherit;text-transform:uppercase}
+  .hint{color:#6b7280;font-size:12px}
+  canvas{position:fixed;inset:0;width:100%;height:100%}
+  .names{position:fixed;left:0;right:0;bottom:28px;text-align:center;font-size:15px;color:#fda4af;opacity:0;transition:opacity 1.2s ease;pointer-events:none}
+  .names.show{opacity:1}
+</style>
+</head>
+<body>
+  <div id="boot" class="screen">
+    <div class="sys">[system] Initializing heart.PROTOCOL_v2...</div>
+    <div class="status">[status] <span id="st">BOOTING</span></div>
+    <div id="prompt" class="prompt"></div>
+    <div id="meta" class="meta"></div>
+    <button id="openBtn" class="btn">СЕКРЕТНОЕ СООБЩЕНИЕ</button>
+    <div class="hint">(или просто нажми в любом месте)</div>
+  </div>
+  <canvas id="heartCanvas" class="hidden"></canvas>
+  <div id="names" class="names"></div>
+<script>
+  function getCard(){
+    const p = new URLSearchParams(location.search);
+    const raw = p.get('d') || window.Telegram?.WebApp?.initDataUnsafe?.start_param || '';
+    if(!raw) return {from:'Артём',to:'Стеша',text:'Секретное сообщение для тебя'};
+    try{
+      const b64 = decodeURIComponent(raw).replace(/-/g,'+').replace(/_/g,'/');
+      const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
+      const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+      const obj = JSON.parse(new TextDecoder().decode(bytes));
+      return {
+        from: String(obj.from || 'Я').slice(0,32),
+        to: String(obj.to || 'Ты').slice(0,32),
+        text: String(obj.text || 'Секретное сообщение для тебя').slice(0,120)
+      };
+    }catch{return {from:'Я',to:'Ты',text:'Секретное сообщение для тебя'};}
+  }
+  const card = getCard();
+  document.getElementById('prompt').textContent = '> ' + card.text;
+  document.getElementById('meta').textContent = card.from + ' -> ' + card.to;
+  document.getElementById('names').textContent = card.from + ' ♥ ' + card.to;
+  const boot = document.getElementById('boot'), canvas = document.getElementById('heartCanvas'), names = document.getElementById('names');
+  setTimeout(()=>document.getElementById('st').textContent='READY', 500);
+  function start(){
+    if(canvas.dataset.on) return; canvas.dataset.on='1';
+    boot.classList.add('hidden');
+    setTimeout(()=>{
+      boot.style.display='none'; canvas.classList.remove('hidden');
+      const ctx = canvas.getContext('2d');
+      const phrases = ['Я тебя люблю','Ich liebe dich','Te amo',"Je t'aime",'Seni seviyorum','사랑해','我爱你','Eu te amo','Ti amo'];
+      const colors = ['#ff1e56','#ff4d6d','#ff758f','#c9184a','#ff8fa3'];
+      let w,h,dpr,items=[];
+      function resize(){
+        dpr = Math.min(devicePixelRatio||1,2);
+        w = canvas.width = innerWidth*dpr; h = canvas.height = innerHeight*dpr;
+        const s = Math.min(innerWidth,innerHeight)/38, cx = innerWidth/2, cy = innerHeight/2-12;
+        items = Array.from({length:135},(_,i)=>{
+          const t=(i/135)*Math.PI*2;
+          const hx=16*Math.sin(t)**3, hy=-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t));
+          const r=.72+Math.random()*.32;
+          return {tx:cx+hx*s*r,ty:cy+hy*s*r,x:cx+(Math.random()-.5)*innerWidth,y:cy+(Math.random()-.5)*innerHeight,phrase:phrases[i%phrases.length],color:colors[i%colors.length],size:10+Math.random()*6,delay:i*14,ph:Math.random()*6.28};
+        });
+      }
+      resize(); addEventListener('resize',resize);
+      const t0=performance.now();
+      (function loop(now){
+        const el=now-t0; ctx.setTransform(dpr,0,0,dpr,0,0);
+        ctx.fillStyle='rgba(5,5,7,.24)'; ctx.fillRect(0,0,innerWidth,innerHeight);
+        const pulse=1+Math.sin(el*.004)*.03, cx=innerWidth/2, cy=innerHeight/2-12;
+        for(const it of items){
+          if(el<it.delay) continue;
+          it.x+=(it.tx-it.x)*.06; it.y+=(it.ty-it.y)*.06;
+          ctx.font=`600 ${it.size.toFixed(1)}px ui-monospace,monospace`;
+          ctx.fillStyle=it.color; ctx.globalAlpha=.65+.35*Math.sin(el*.003+it.ph);
+          ctx.fillText(it.phrase, cx+(it.x-cx)*pulse-24, cy+(it.y-cy)*pulse);
+        }
+        ctx.globalAlpha=1; requestAnimationFrame(loop);
+      })(t0);
+      setTimeout(()=>names.classList.add('show'),900);
+    },350);
+  }
+  document.getElementById('openBtn').onclick=e=>{e.stopPropagation();start()};
+  boot.onclick=start;
+</script>
+</body>
+</html>
