@@ -1,0 +1,37 @@
+name: Cleanup old cards
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Delete files older than 30 days
+        run: |
+          for dir in cards images voice; do
+            if [ -d "$dir" ]; then
+              find "$dir" -type f -mtime +30 -delete
+            fi
+          done
+
+      - name: Commit if changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A cards images voice 2>/dev/null || true
+          if [ -n "$(git status --porcelain)" ]; then
+            git commit -m "chore: cleanup old cards"
+            git push
+          else
+            echo "Ничего удалять"
+          fi
