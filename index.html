@@ -364,41 +364,27 @@ async function callEndpoint(cId) {
 }
 
 async function loadCardData() {
-  const cId = search.get('c');
-  let loadedFromEndpoint = false;
-
-  if (cId) {
-    card.cid = cId;
-    const data = await callEndpoint(cId);
-    if (data && data.ok && data.card) {
-      applyData(data.card);
-      if (data.card.id) card.id = data.card.id;
-      card.views = data.views || 0;
-      loadedFromEndpoint = true;
-    }
-  }
-
   const compact = decodeCompact(search.get('d'));
+
   if (compact) {
     applyData(compact);
-    if (!card.cid && compact.cid) card.cid = String(compact.cid);
-  }
-
-  ['mode','from','to','text','poem','img','voice','vn','phrases','pin','occasion'].forEach(k => {
-    if (!loadedFromEndpoint) {
+    if (compact.cid && !card.cid) card.cid = String(compact.cid);
+  } else {
+    const cId = search.get('c');
+    if (cId) {
+      card.cid = cId;
+      const data = await callEndpoint(cId);
+      if (data && data.ok && data.card) {
+        applyData(data.card);
+        if (data.card.id) card.id = data.card.id;
+        card.views = data.views || 0;
+      }
+    }
+    ['mode','from','to','text','poem','img','voice','vn','phrases','pin','occasion'].forEach(k => {
       const v = search.get(k);
       if (v) card[k] = v;
-    }
-  });
-  if (!loadedFromEndpoint && search.get('open_at')) card.open_at = parseInt(search.get('open_at'), 10) || 0;
-
-  if (card.cid && !loadedFromEndpoint) {
-    const data = await callEndpoint(card.cid);
-    if (data && data.ok && data.card) {
-      applyData(data.card);
-      if (data.card.id) card.id = data.card.id;
-      card.views = data.views || 0;
-    }
+    });
+    if (search.get('open_at')) card.open_at = parseInt(search.get('open_at'), 10) || 0;
   }
 
   if (card.pin) card.pin = String(card.pin);
@@ -980,15 +966,26 @@ function b64urlEncode(str) {
 }
 
 function buildShareUrl() {
-  const cid = card.id || card.cid;
-  if (cid) return location.href.split('?')[0].split('#')[0] + '?c=' + cid;
-  const base = location.href.split('?')[0].split('#')[0];
   const obj = { m: card.mode, f: card.from, t: card.to };
+  const cid = card.id || card.cid;
+  if (cid) obj.cid = cid;
   if (card.text) obj.x = card.text;
   if (card.poem) obj.p = card.poem;
+  if (card.img && card.img.length < 500) obj.i = card.img;
+  if (card.voice && card.voice.length < 500) obj.v = card.voice;
+  if (card.vn && card.vn.length < 500) obj.vn = card.vn;
+  if (card.phrases) obj.ph = card.phrases;
   if (card.pin) obj.pin = card.pin;
   if (card.open_at) obj.at = card.open_at;
   if (card.occasion && card.occasion !== 'casual') obj.o = card.occasion;
+  if (Array.isArray(card.mem) && card.mem.length) {
+    obj.mem = card.mem.slice(0,5).map(m => ({ tx: m.tx || '', img: (m.img && m.img.length < 500) ? m.img : '' }));
+  }
+  if (card.sec && (card.sec.tx || (card.sec.img && card.sec.img.length < 500))) {
+    obj.sec = { tx: card.sec.tx || '', img: (card.sec.img && card.sec.img.length < 500) ? card.sec.img : '' };
+  }
+  if (Array.isArray(card.pl) && card.pl.length) obj.pl = card.pl.slice(0,7);
+  const base = location.href.split('?')[0].split('#')[0];
   return base + '?d=' + b64urlEncode(JSON.stringify(obj));
 }
 async function copyLink() {
