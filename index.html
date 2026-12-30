@@ -347,34 +347,58 @@ function applyData(src) {
   }
 }
 
+async function callEndpoint(cId) {
+  try {
+    if (tg && tg.Serverless && typeof tg.Serverless.call === 'function') {
+      const res = await new Promise((resolve, reject) => {
+        tg.Serverless.call(API_CARD_NAME, { id: cId }, (err, r) => err ? reject(err) : resolve(r));
+      });
+      return (res && typeof res === 'object' && res.result) ? res.result : res;
+    }
+    if (window.Serverless && typeof window.Serverless.call === 'function') {
+      const res = await window.Serverless.call(API_CARD_NAME, { id: cId });
+      return (res && typeof res === 'object' && res.result) ? res.result : res;
+    }
+  } catch (e) {}
+  return null;
+}
+
 async function loadCardData() {
+  const cId = search.get('c');
+  let loadedFromEndpoint = false;
+
+  if (cId) {
+    card.cid = cId;
+    const data = await callEndpoint(cId);
+    if (data && data.ok && data.card) {
+      applyData(data.card);
+      if (data.card.id) card.id = data.card.id;
+      card.views = data.views || 0;
+      loadedFromEndpoint = true;
+    }
+  }
+
   const compact = decodeCompact(search.get('d'));
-  if (compact) applyData(compact);
+  if (compact) {
+    applyData(compact);
+    if (!card.cid && compact.cid) card.cid = String(compact.cid);
+  }
 
   ['mode','from','to','text','poem','img','voice','vn','phrases','pin','occasion'].forEach(k => {
-    const v = search.get(k);
-    if (v) card[k] = v;
+    if (!loadedFromEndpoint) {
+      const v = search.get(k);
+      if (v) card[k] = v;
+    }
   });
-  if (search.get('open_at')) card.open_at = parseInt(search.get('open_at'), 10) || 0;
-  if (search.get('c')) card.cid = search.get('c');
+  if (!loadedFromEndpoint && search.get('open_at')) card.open_at = parseInt(search.get('open_at'), 10) || 0;
 
-  if (card.cid) {
-    try {
-      let res = null;
-      if (tg && tg.Serverless && typeof tg.Serverless.call === 'function') {
-        res = await new Promise((resolve, reject) => {
-          tg.Serverless.call(API_CARD_NAME, { id: card.cid }, (err, r) => err ? reject(err) : resolve(r));
-        });
-      } else if (window.Serverless && typeof window.Serverless.call === 'function') {
-        res = await window.Serverless.call(API_CARD_NAME, { id: card.cid });
-      }
-      const data = (res && typeof res === 'object' && res.result) ? res.result : res;
-      if (data && data.ok && data.card) {
-        applyData(data.card);
-        if (data.card.id) card.id = data.card.id;
-        card.views = data.views || 0;
-      }
-    } catch (e) {}
+  if (card.cid && !loadedFromEndpoint) {
+    const data = await callEndpoint(card.cid);
+    if (data && data.ok && data.card) {
+      applyData(data.card);
+      if (data.card.id) card.id = data.card.id;
+      card.views = data.views || 0;
+    }
   }
 
   if (card.pin) card.pin = String(card.pin);
@@ -428,15 +452,16 @@ function renderStatic() {
   el.modeBadge.textContent = PAL.label;
   document.title = card.from + ' ♥ ' + card.to + ' — Neitrality Loves';
 
-  if (card.views > 0 || card.id) {
+  if (card.views > 0 || card.id || card.cid) {
     el.viewsNum.textContent = card.views || 0;
     el.viewsBox.hidden = false;
   } else el.viewsBox.hidden = true;
 
-  if (card.id) {
+  const cid = card.id || card.cid;
+  if (cid) {
     el.replyBtn.hidden = false;
     el.replyBtn.onclick = () => {
-      const url = `https://t.me/${BOT_USERNAME}?start=reply_${card.id}`;
+      const url = `https://t.me/${BOT_USERNAME}?start=reply_${cid}`;
       if (tg && typeof tg.openTelegramLink === 'function') tg.openTelegramLink(url);
       else window.open(url, '_blank');
     };
@@ -569,10 +594,7 @@ function showPin(done) {
         setTimeout(() => { el.pinScreen.hidden = true; done(); }, 350);
       } else {
         el.pinError.classList.add('show');
-        setTimeout(() => {
-          pinBuf = ''; update();
-          el.pinError.classList.remove('show');
-        }, 900);
+        setTimeout(() => { pinBuf = ''; update(); el.pinError.classList.remove('show'); }, 900);
       }
     }
   };
@@ -957,34 +979,16 @@ function b64urlEncode(str) {
   return out;
 }
 
-function cleanForShare(v) {
-  if (!v || typeof v !== 'string') return '';
-  if (v.indexOf('data:') === 0) return '';
-  return v;
-}
-
 function buildShareUrl() {
+  const cid = card.id || card.cid;
+  if (cid) return location.href.split('?')[0].split('#')[0] + '?c=' + cid;
   const base = location.href.split('?')[0].split('#')[0];
   const obj = { m: card.mode, f: card.from, t: card.to };
   if (card.text) obj.x = card.text;
   if (card.poem) obj.p = card.poem;
-  if (cleanForShare(card.img)) obj.i = cleanForShare(card.img);
-  if (cleanForShare(card.voice)) obj.v = cleanForShare(card.voice);
-  if (cleanForShare(card.vn)) obj.vn = cleanForShare(card.vn);
-  if (card.phrases) obj.ph = card.phrases;
   if (card.pin) obj.pin = card.pin;
   if (card.open_at) obj.at = card.open_at;
   if (card.occasion && card.occasion !== 'casual') obj.o = card.occasion;
-  if (card.cid) obj.cid = card.cid;
-  if (Array.isArray(card.mem) && card.mem.length) {
-    const list = card.mem.map(m => ({ tx: m.tx || '', img: cleanForShare(m.img || '') })).filter(m => m.tx || m.img);
-    if (list.length) obj.mem = list;
-  }
-  if (card.sec && (card.sec.tx || cleanForShare(card.sec.img))) {
-    const sec = { tx: card.sec.tx || '', img: cleanForShare(card.sec.img || '') };
-    if (sec.tx || sec.img) obj.sec = sec;
-  }
-  if (Array.isArray(card.pl) && card.pl.length) obj.pl = card.pl;
   return base + '?d=' + b64urlEncode(JSON.stringify(obj));
 }
 async function copyLink() {
