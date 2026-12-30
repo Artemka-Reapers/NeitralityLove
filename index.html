@@ -257,7 +257,7 @@
 (() => {
 'use strict';
 
-const BOT_USERNAME = 'NeitralityLovesBot';
+let BOT_USERNAME = 'NeitralityLovesBot';
 const API_CARD_NAME = 'card';
 
 const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
@@ -295,8 +295,8 @@ const DEFAULT_PHRASES = [
 const SHORT_PHRASES = ['Te amo','Ti amo','사랑해','Je t\'aime','I love you','Eu te amo','Anh yêu em','Σ\' αγαπώ','أحبك','我爱你','愛してる','Я люблю','Kocham cię','Të dua','Volim te'];
 
 const card = {
-  id:'', cid:'', mode:'love', from:'Артём', to:'Стеша',
-  text:'Люблю тебя', poem:'', img:'', voice:'', vn:'',
+  id:'', cid:'', bu:'', mode:'love', from:'Артём', to:'Стеша',
+  text:'', poem:'', img:'', voice:'', vn:'',
   phrases:'', pin:'', open_at:0, occasion:'casual', views:0,
   mem:[], sec:{tx:'',img:''}, pl:[]
 };
@@ -335,6 +335,7 @@ function applyData(src) {
   v = pick('occasion','o'); if (v !== undefined) card.occasion = String(v);
   v = pick('cid'); if (v) card.cid = String(v);
   v = pick('id'); if (v) card.id = String(v);
+  v = pick('bu'); if (v) card.bu = String(v);
   v = pick('views'); if (v !== undefined) card.views = Number(v) || 0;
   if (Array.isArray(src.mem)) {
     card.mem = src.mem.map(m => ({ tx: String(m.tx || m.t || ''), img: String(m.img || m.i || '') }));
@@ -365,28 +366,27 @@ async function callEndpoint(cId) {
 
 async function loadCardData() {
   const compact = decodeCompact(search.get('d'));
+  if (compact) applyData(compact);
 
-  if (compact) {
-    applyData(compact);
-    if (compact.cid && !card.cid) card.cid = String(compact.cid);
-  } else {
-    const cId = search.get('c');
-    if (cId) {
-      card.cid = cId;
-      const data = await callEndpoint(cId);
-      if (data && data.ok && data.card) {
-        applyData(data.card);
-        if (data.card.id) card.id = data.card.id;
-        card.views = data.views || 0;
-      }
+  ['mode','from','to','text','poem','img','voice','vn','phrases','pin','occasion'].forEach(k => {
+    const v = search.get(k);
+    if (v && !compact) card[k] = v;
+  });
+  if (search.get('open_at') && !compact) card.open_at = parseInt(search.get('open_at'), 10) || 0;
+
+  const cParam = search.get('c');
+  if (cParam) card.cid = cParam;
+
+  if (card.cid) {
+    const data = await callEndpoint(card.cid);
+    if (data && data.ok && data.card) {
+      applyData(data.card);
+      if (data.card.id) card.id = data.card.id;
+      card.views = data.views || 0;
     }
-    ['mode','from','to','text','poem','img','voice','vn','phrases','pin','occasion'].forEach(k => {
-      const v = search.get(k);
-      if (v) card[k] = v;
-    });
-    if (search.get('open_at')) card.open_at = parseInt(search.get('open_at'), 10) || 0;
   }
 
+  if (card.bu) BOT_USERNAME = card.bu;
   if (card.pin) card.pin = String(card.pin);
   if (card.mode) card.mode = String(card.mode).toLowerCase();
 }
@@ -419,7 +419,6 @@ function mediaSrc(v) {
   if (!v || typeof v !== 'string') return '';
   v = v.trim();
   if (!v) return '';
-  if (v.indexOf('tg:') === 0) return '';
   if (/^(https?:\/\/|data:image\/|data:video\/|data:audio\/)/i.test(v)) return v;
   return '';
 }
@@ -447,7 +446,8 @@ function renderStatic() {
   if (cid) {
     el.replyBtn.hidden = false;
     el.replyBtn.onclick = () => {
-      const url = `https://t.me/${BOT_USERNAME}?start=reply_${cid}`;
+      const bu = card.bu || BOT_USERNAME;
+      const url = `https://t.me/${bu}?start=reply_${cid}`;
       if (tg && typeof tg.openTelegramLink === 'function') tg.openTelegramLink(url);
       else window.open(url, '_blank');
     };
@@ -969,22 +969,19 @@ function buildShareUrl() {
   const obj = { m: card.mode, f: card.from, t: card.to };
   const cid = card.id || card.cid;
   if (cid) obj.cid = cid;
+  if (card.bu) obj.bu = card.bu;
   if (card.text) obj.x = card.text;
   if (card.poem) obj.p = card.poem;
-  if (card.img && card.img.length < 500) obj.i = card.img;
-  if (card.voice && card.voice.length < 500) obj.v = card.voice;
-  if (card.vn && card.vn.length < 500) obj.vn = card.vn;
+  if (card.img) obj.i = card.img;
+  if (card.voice) obj.v = card.voice;
+  if (card.vn) obj.vn = card.vn;
   if (card.phrases) obj.ph = card.phrases;
   if (card.pin) obj.pin = card.pin;
   if (card.open_at) obj.at = card.open_at;
   if (card.occasion && card.occasion !== 'casual') obj.o = card.occasion;
-  if (Array.isArray(card.mem) && card.mem.length) {
-    obj.mem = card.mem.slice(0,5).map(m => ({ tx: m.tx || '', img: (m.img && m.img.length < 500) ? m.img : '' }));
-  }
-  if (card.sec && (card.sec.tx || (card.sec.img && card.sec.img.length < 500))) {
-    obj.sec = { tx: card.sec.tx || '', img: (card.sec.img && card.sec.img.length < 500) ? card.sec.img : '' };
-  }
-  if (Array.isArray(card.pl) && card.pl.length) obj.pl = card.pl.slice(0,7);
+  if (Array.isArray(card.mem) && card.mem.length) obj.mem = card.mem;
+  if (card.sec && (card.sec.tx || card.sec.img)) obj.sec = card.sec;
+  if (Array.isArray(card.pl) && card.pl.length) obj.pl = card.pl;
   const base = location.href.split('?')[0].split('#')[0];
   return base + '?d=' + b64urlEncode(JSON.stringify(obj));
 }
