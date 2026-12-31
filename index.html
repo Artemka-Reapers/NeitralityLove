@@ -90,7 +90,7 @@
   .upload-bar{margin-top:7px;height:2px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
   .upload-bar i{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#ff1e42,#ff7a9c);box-shadow:0 0 12px rgba(255,30,66,.7)}
 
-  .sheet{position:fixed;left:50%;bottom:0;width:min(460px,100%);max-height:min(72vh,680px);max-height:min(72dvh,680px);transform:translate(-50%,105%);display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(22,10,15,.97),rgba(7,3,5,.99));border:1px solid rgba(255,30,66,.28);border-bottom:none;border-radius:26px 26px 0 0;box-shadow:0 -18px 60px rgba(0,0,0,.78),0 0 50px rgba(255,30,66,.2);transition:transform .55s cubic-bezier(.2,.8,.2,1);z-index:18;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)}
+  .sheet{position:fixed;left:50%;bottom:0;width:min(460px,100%);max-height:min(78vh,720px);max-height:min(78dvh,720px);transform:translate(-50%,105%);display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(22,10,15,.97),rgba(7,3,5,.99));border:1px solid rgba(255,30,66,.28);border-bottom:none;border-radius:26px 26px 0 0;box-shadow:0 -18px 60px rgba(0,0,0,.78),0 0 50px rgba(255,30,66,.2);transition:transform .55s cubic-bezier(.2,.8,.2,1);z-index:18;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)}
   .sheet.open{transform:translate(-50%,0);pointer-events:auto}
   .grabber{width:42px;height:4px;border-radius:999px;background:rgba(255,255,255,.22);margin:10px auto 6px;flex:none;cursor:pointer}
   .sheet-scroll{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 18px 20px;flex:1;min-height:0}
@@ -365,30 +365,28 @@ async function callEndpoint(cId) {
 }
 
 async function loadCardData() {
-  const compact = decodeCompact(search.get('d'));
-  if (compact) applyData(compact);
-
-  ['mode','from','to','text','poem','img','voice','vn','phrases','pin','occasion'].forEach(k => {
-    const v = search.get(k);
-    if (v && !compact) card[k] = v;
-  });
-  if (search.get('open_at') && !compact) card.open_at = parseInt(search.get('open_at'), 10) || 0;
-
   const cParam = search.get('c');
-  if (cParam) card.cid = cParam;
 
-  if (card.cid) {
-    const data = await callEndpoint(card.cid);
+  if (cParam) {
+    card.cid = cParam;
+    const data = await callEndpoint(cParam);
     if (data && data.ok && data.card) {
       applyData(data.card);
       if (data.card.id) card.id = data.card.id;
       card.views = data.views || 0;
     }
+  } else {
+    const compact = decodeCompact(search.get('d'));
+    if (compact) applyData(compact);
+    ['mode','from','to','text'].forEach(k => {
+      const v = search.get(k);
+      if (v && !compact) card[k] = v;
+    });
   }
 
   if (card.bu) BOT_USERNAME = card.bu;
-  if (card.pin) card.pin = String(card.pin);
   if (card.mode) card.mode = String(card.mode).toLowerCase();
+  if (card.pin) card.pin = String(card.pin);
 }
 
 const $ = id => document.getElementById(id);
@@ -966,23 +964,15 @@ function b64urlEncode(str) {
 }
 
 function buildShareUrl() {
-  const obj = { m: card.mode, f: card.from, t: card.to };
-  const cid = card.id || card.cid;
-  if (cid) obj.cid = cid;
-  if (card.bu) obj.bu = card.bu;
-  if (card.text) obj.x = card.text;
+  if (card.cid) {
+    const base = location.href.split('?')[0].split('#')[0];
+    return base + '?c=' + card.cid;
+  }
+  const base = location.href.split('?')[0].split('#')[0];
+  const obj = { m: card.mode, f: card.from, t: card.to, x: card.text || '' };
   if (card.poem) obj.p = card.poem;
-  if (card.img) obj.i = card.img;
-  if (card.voice) obj.v = card.voice;
-  if (card.vn) obj.vn = card.vn;
-  if (card.phrases) obj.ph = card.phrases;
   if (card.pin) obj.pin = card.pin;
   if (card.open_at) obj.at = card.open_at;
-  if (card.occasion && card.occasion !== 'casual') obj.o = card.occasion;
-  if (Array.isArray(card.mem) && card.mem.length) obj.mem = card.mem;
-  if (card.sec && (card.sec.tx || card.sec.img)) obj.sec = card.sec;
-  if (Array.isArray(card.pl) && card.pl.length) obj.pl = card.pl;
-  const base = location.href.split('?')[0].split('#')[0];
   return base + '?d=' + b64urlEncode(JSON.stringify(obj));
 }
 async function copyLink() {
